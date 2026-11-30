@@ -11,14 +11,15 @@ data:
     {{- end }}
     {{- range $option := .Values.config.options }}
     {{- $optionString := trim (toString $option) }}
-    {{- if regexMatch "^-Dbase-url=.*$" $optionString }}
-    {{- fail "Do not set -Dbase-url in config.options. Set config.baseUrl instead; the chart configures base-url via init container and writes -Dbase-url into ConfigMap." }}
+    {{- if regexMatch "^-D(base-url|jetbrains\\.youtrack\\.baseUrl)=.*$" $optionString }}
+    {{- fail "Do not set -Djetbrains.youtrack.baseUrl (or the legacy -Dbase-url) in config.options. Set config.baseUrl instead; the chart writes -Djetbrains.youtrack.baseUrl into the ConfigMap." }}
     {{- end }}
-    {{- if regexMatch "^-Dlisten-port=.*$" $optionString }}
-    {{- fail "Do not set -Dlisten-port in config.options. Set service.port instead; the chart configures listen-port via init container configure --listen-port." }}
+    {{- if regexMatch "^-D(listen-port|jetbrains\\.youtrack\\.port)=.*$" $optionString }}
+    {{- fail "Do not set -Djetbrains.youtrack.port (or the legacy -Dlisten-port) in config.options. Set service.port instead; the chart writes -Djetbrains.youtrack.port into the ConfigMap." }}
     {{- end }}
     {{- end }}
-    -Dbase-url={{ $baseUrl }}
+    -Djetbrains.youtrack.baseUrl={{ $baseUrl }}
+    -Djetbrains.youtrack.port={{ .Values.service.port }}
     {{- if .Values.metrics.enabled }}
     -Djava.util.logging.config.file=/opt/youtrack/jmx-exporter/jmx_logging.properties
     -javaagent:/opt/youtrack/jmx-exporter/jmx_prometheus_javaagent.jar={{ .Values.metrics.port }}:/opt/youtrack/jmx-exporter/jmx_exporter.yaml

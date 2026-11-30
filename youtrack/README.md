@@ -8,7 +8,17 @@ This flexible and dynamic Helm chart deploys YouTrack on a Kubernetes cluster us
 
 It supports extensive customization through `values.yaml`, allowing you to tailor storage, networking, and security settings to your environment.
 
-An `initContainer` configures both `baseUrl` and `listen-port` before startup, ensuring proper service behavior behind reverse proxies.
+The chart writes `baseUrl` and the listen port into `youtrack.jvmoptions` (`-Djetbrains.youtrack.baseUrl`, `-Djetbrains.youtrack.port`), ensuring proper service behavior behind reverse proxies.
+
+> [!CAUTION]
+> **Back up YouTrack before every upgrade.** On first start, a new YouTrack version converts the database to its own format. Older versions cannot read the converted data, so `helm rollback` alone does not bring back a working instance; only restoring a backup does.
+> See [Back up the database](https://www.jetbrains.com/help/youtrack/server/back-up-the-database.html).
+
+## ⚠️ Breaking Changes (4.5.1, YouTrack 2026.3)
+YouTrack 2026.3 no longer ships `bin/youtrack.sh` or its `configure` command, so the chart no longer runs it.
+- Base URL and port are now JVM options: the chart renders `-Djetbrains.youtrack.baseUrl` (from `config.baseUrl`) and `-Djetbrains.youtrack.port` (from `service.port`). Remove `-Dbase-url`, `-Dlisten-port`, `-Djetbrains.youtrack.baseUrl` and `-Djetbrains.youtrack.port` from `config.options`; rendering fails otherwise.
+- `/opt/youtrack/conf` is now an `emptyDir`: 2026.3 keeps nothing there except `youtrack.jvmoptions`, which comes from the ConfigMap. The `youtrack-config` PVC is no longer needed and is deleted on upgrade; `persistence.conf` can be removed from your values.
+- Remove workarounds for this upgrade, e.g. a patched init container or the `JETBRAINS_YOUTRACK_UPGRADE_BACKUP_CONFIRMED` / `HOME` environment variables.
 
 ## ⚠️ Breaking Changes (2.0.0)
 If you are upgrading from `1.x`, migration steps are required.
@@ -94,12 +104,11 @@ persistence:
 
 Every time YouTrack is freshly deployed or upgraded to a new version, a setup token is required to complete the configuration via the web UI.
 
-You can retrieve the token using:
+YouTrack prints the wizard URL including the token in the pod logs during startup:
 
 ```bash
-kubectl exec -n namespace -it pod-name -- cat /opt/youtrack/conf/internal/services/configurationWizard/wizard_token.txt
+kubectl logs -n namespace pod-name | grep wizard_token
 ```
-ℹ️ Or simply check the pod logs during startup
 
 <span style="color:yellow;">**OPTIONAL:**</span>
 
@@ -116,7 +125,7 @@ config:
     - -Xmx2048m
     - -XX:MaxMetaspaceSize=512m
 ```
-`-Dbase-url` and `-Dlisten-port` are reserved; the chart sets base-url from `config.baseUrl` (init `configure --base-url` and ConfigMap) and listen-port from `service.port` (init `configure --listen-port`), so do not set either in `config.options`.
+`-Djetbrains.youtrack.baseUrl` and `-Djetbrains.youtrack.port` are reserved; the chart sets them from `config.baseUrl` and `service.port`, so do not set either (or the legacy `-Dbase-url` / `-Dlisten-port`) in `config.options`.
 
 `config.mountStrategy` controls how `youtrack.jvmoptions` is injected:
 - `subPath` (default): mount `youtrack.jvmoptions` directly from ConfigMap.
@@ -284,8 +293,8 @@ kubectl get storageclass
 
 ##### Shared data volume (optional)
 
-By default, data, conf and logs use separate PVCs. Enable
-`persistence.sharedVolume` to store them in the `data`, `conf` and `logs`
+By default, data and logs use separate PVCs. Enable
+`persistence.sharedVolume` to store them in the `data` and `logs`
 subdirectories of one PVC. The backup PVC remains separate.
 
 > **WARNING:** Existing installations start with an empty shared PVC when this option is

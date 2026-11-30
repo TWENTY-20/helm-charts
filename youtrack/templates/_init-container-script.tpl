@@ -6,6 +6,4 @@ cp /tmp/youtrack-config/youtrack.jvmoptions /opt/youtrack/conf/youtrack.jvmoptio
 {{- if .Values.metrics.enabled }}
 {{ include "youtrack.initContainerMetricsScript" . }}
 {{- end }}
-echo "[YouTrack Configuration]"
-/opt/youtrack/bin/youtrack.sh configure "--base-url={{ .Values.config.baseUrl }}" "--listen-port={{ .Values.service.port }}"
 {{- end }}

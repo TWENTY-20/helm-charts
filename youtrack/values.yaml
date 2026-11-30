@@ -66,17 +66,7 @@ persistence:
       # Example (T-Cloud Public EVS):
       # everest.io/disk-volume-type: SSD
 
-  conf:
-    name: youtrack-config
-    storageClassName: csi-disk-default
-    storageSize: 1Gi
-    accessModes:
-      - ReadWriteOnce
-    annotations: {}
-      # Example (T-Cloud Public EVS):
-      # everest.io/disk-volume-type: SSD
-
-  # Use one PVC for data, conf and logs. Backups remain separate.
+  # Use one PVC for data and logs. Backups remain separate.
   sharedVolume:
     # ⚠️ WARNING: Existing installations start with an empty PVC when enabled.
     # Create a backup first and restore it through the setup wizard.
@@ -140,11 +130,10 @@ config:
   # Docs:
   # - Configure JVM options: https://www.jetbrains.com/help/youtrack/server/configure-jvm-options.html
   # - Configuration parameters: https://www.jetbrains.com/help/youtrack/server/youtrack-java-start-parameters.html
-  # -Dbase-url and -Dlisten-port are reserved:
-  # - the chart writes -Dbase-url from config.baseUrl into ConfigMap
-  # - the chart configures base-url via init container: configure --base-url=<config.baseUrl>
-  # - the chart configures listen-port via init container: configure --listen-port=<service.port>
-  # - do not set -Dbase-url or -Dlisten-port in config.options (rendering fails)
+  # -Djetbrains.youtrack.baseUrl and -Djetbrains.youtrack.port are reserved:
+  # - the chart writes -Djetbrains.youtrack.baseUrl from config.baseUrl into ConfigMap
+  # - the chart writes -Djetbrains.youtrack.port from service.port into ConfigMap
+  # - do not set them (or the legacy -Dbase-url / -Dlisten-port) in config.options (rendering fails)
   # Mount strategy for youtrack.jvmoptions from ConfigMap:
   # - "subPath": mount file directly in app container (default)
   # - "copy": mount ConfigMap in init container and copy file into /opt/youtrack/conf
