@@ -8,7 +8,7 @@ This flexible and dynamic Helm chart deploys YouTrack on a Kubernetes cluster us
 
 It supports extensive customization through `values.yaml`, allowing you to tailor storage, networking, and security settings to your environment.
 
-An `initContainer` configures both `baseUrl` and `listen-port` before startup, ensuring proper service behavior behind reverse proxies.
+The chart passes base URL (`config.baseUrl`) and listen port (`service.port`) to YouTrack as `-Djetbrains.youtrack.baseUrl` and `-Djetbrains.youtrack.port`, ensuring proper service behavior behind reverse proxies.
 
 ## ⚠️ Breaking Changes (2.0.0)
 If you are upgrading from `1.x`, migration steps are required.
@@ -25,6 +25,13 @@ If you are upgrading from `3.x`, migration steps are required.
 
 Please follow the migration guide: [MIGRATION-3.x-to-4.0.0.md](https://github.com/TWENTY-20/helm-charts/blob/main/youtrack/MIGRATION-3.x-to-4.0.0.md)
 
+## ⚠️ Breaking Changes (5.0.0)
+If you are upgrading from `4.x`, migration steps are required. Chart versions `4.5.0` and older do not start with YouTrack `2026.3`.
+
+Key changes: `config.mountStrategy` and the `youtrack.jvmoptions` ConfigMap were removed (JVM options are passed via `JETBRAINS_YOUTRACK_OPTS`), `-Dbase-url` and `-Dlisten-port` are rejected, and a readiness probe is enabled by default.
+
+Please follow the migration guide: [MIGRATION-4.x-to-5.0.0.md](https://github.com/TWENTY-20/helm-charts/blob/main/youtrack/MIGRATION-4.x-to-5.0.0.md)
+
 ---
 ## ✨ Features
 - Runs the official YouTrack [Docker image](https://hub.docker.com/r/jetbrains/youtrack)
@@ -36,6 +43,7 @@ Please follow the migration guide: [MIGRATION-3.x-to-4.0.0.md](https://github.co
 - IP-based access restriction support
 - Possibility to set securityContext and resource limits
 - Optional Prometheus metrics via JMX Exporter
+- Optional environment variables for the YouTrack container via `env`
 - Optional pod host aliases via `values.yaml`
 - Optional custom init containers via `values.yaml`
 - Optional sidecar containers and additional pod volumes via `values.yaml`
@@ -116,13 +124,28 @@ config:
     - -Xmx2048m
     - -XX:MaxMetaspaceSize=512m
 ```
-`-Dbase-url` and `-Dlisten-port` are reserved; the chart sets base-url from `config.baseUrl` (init `configure --base-url` and ConfigMap) and listen-port from `service.port` (init `configure --listen-port`), so do not set either in `config.options`.
+`-Djetbrains.youtrack.baseUrl` and `-Djetbrains.youtrack.port` are reserved; the chart sets them from `config.baseUrl` and `service.port`, so do not set either in `config.options`. The legacy options `-Dbase-url` and `-Dlisten-port` (YouTrack before `2026.3`) are rejected.
 
-`config.mountStrategy` controls how `youtrack.jvmoptions` is injected:
-- `subPath` (default): mount `youtrack.jvmoptions` directly from ConfigMap.
-- `copy`: init container mounts ConfigMap at `/tmp/youtrack-config` and copies the file into `/opt/youtrack/conf`.
+The chart passes these options to YouTrack via the environment variable `JETBRAINS_YOUTRACK_OPTS` (each option single-quoted; options containing a single quote are rejected). `/opt/youtrack/conf/youtrack.jvmoptions` stays owned by YouTrack; chart options are applied after it and take precedence. To see the effective chart options, run `kubectl get statefulset <name> -o yaml` or check the `Startup setting` lines in the YouTrack log.
 
-The chart adds a ConfigMap checksum annotation to the StatefulSet pod template, so changes in `config.options` trigger an automatic rolling restart.
+Since `5.0.0` the chart no longer creates the `youtrack.jvmoptions` ConfigMap; `config.mountStrategy` was removed and is ignored.
+
+Changes in `config.baseUrl`, `service.port` or `config.options` change the pod template and trigger an automatic rolling restart.
+
+#### <span style="color:yellow;">Readiness Probe</span>
+Since `5.0.0` the YouTrack container has a readiness probe. The pod only counts as ready – for the Service, `helm install --wait` and Flux – once YouTrack's web server answers, not already when the container starts.
+
+```yaml
+readinessProbe:
+  enabled: true
+  path: /
+  initialDelaySeconds: 5
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3
+  successThreshold: 1
+```
+`/` answers both in normal operation and in the configuration wizard of a fresh installation. Do not use API paths such as `/api/config`: they return `503` until the wizard is completed, so a fresh installation would never become ready. Set `readinessProbe.enabled: false` to restore the behavior before `5.0.0`.
 
 #### <span style="color:yellow;">Prometheus Metrics via JMX Exporter (Optional)</span>
 Enable `metrics.enabled` to expose Prometheus metrics from YouTrack via the JMX Exporter Java agent.
@@ -215,7 +238,7 @@ Value is in milliseconds. Increase only when needed.
 ---
 
 #### <span style="color:yellow;">Extra Init Containers (Optional)</span>
-You can run one or more custom init containers before the chart-managed YouTrack init container via `values.yaml`.
+You can run one or more custom init containers before the chart-managed JMX exporter init container (only rendered with `metrics.enabled`) via `values.yaml`.
 
 ```yaml
 extraInitContainers:
@@ -232,7 +255,7 @@ extraInitContainers:
 
 Important:
 - `extraInitContainers` accepts complete Kubernetes container specs.
-- Containers are rendered before the chart-managed YouTrack init container.
+- Containers are rendered before the chart-managed JMX exporter init container.
 - Additional pod volumes can be added with `sidecars.volumes` when needed.
 
 ---

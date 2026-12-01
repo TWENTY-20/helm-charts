@@ -12,14 +12,15 @@ spec:
     metadata:
       labels:
         app: {{ .Values.nameOverride | default .Release.Name }}
+      {{- if or .Values.metrics.enabled .Values.podAnnotations }}
       annotations:
-        checksum/configmap: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
         {{- if .Values.metrics.enabled }}
         checksum/metrics-configmap: {{ include "youtrack.metricsConfigChecksum" . | sha256sum }}
         {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
+      {{- end }}
     spec:
       {{- with .Values.hostAliases }}
       hostAliases:
@@ -49,11 +50,6 @@ spec:
           persistentVolumeClaim:
             claimName: {{ .Values.persistence.temp.name }}
         {{- end }}
-        - name: {{ .Values.config.name }}
-          projected:
-            sources:
-              - configMap:
-                  name: {{ .Values.config.name }}
         {{- if .Values.metrics.enabled }}
         - name: metrics-config
           configMap:
@@ -70,6 +66,7 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if or .Values.persistence.sharedVolume.enabled .Values.extraInitContainers .Values.metrics.enabled }}
       initContainers:
         {{- if .Values.persistence.sharedVolume.enabled }}
         - name: init-shared-volume
@@ -89,58 +86,43 @@ spec:
         {{- with .Values.extraInitContainers }}
         {{- tpl (toYaml .) $ | nindent 8 }}
         {{- end }}
-        - name: init-{{ if .Values.fullnameOverride }}{{ .Values.fullnameOverride }}{{ else }}{{ .Values.nameOverride | default .Release.Name }}{{ end }}
+        {{- if .Values.metrics.enabled }}
+        - name: init-jmx-exporter
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           volumeMounts:
-            {{- if .Values.persistence.sharedVolume.enabled }}
-            - name: {{ .Values.persistence.sharedVolume.name }}
-              mountPath: /opt/youtrack/data
-              subPath: data
-            - name: {{ .Values.persistence.sharedVolume.name }}
-              mountPath: /opt/youtrack/conf
-              subPath: conf
-            - name: {{ .Values.persistence.sharedVolume.name }}
-              mountPath: /opt/youtrack/logs
-              subPath: logs
-            {{- else }}
-            - name: {{ .Values.persistence.data.name }}
-              mountPath: /opt/youtrack/data
-            - name: {{ .Values.persistence.conf.name }}
-              mountPath: /opt/youtrack/conf
-            - name: {{ .Values.persistence.logs.name }}
-              mountPath: /opt/youtrack/logs
-            {{- end }}
-            - name: {{ .Values.persistence.backups.name }}
-              mountPath: /opt/youtrack/backups
-            {{- if .Values.persistence.temp.enabled }}
-            - name: {{ .Values.persistence.temp.name }}
-              mountPath: /opt/youtrack/temp
-            {{- end }}
-            {{- if eq .Values.config.mountStrategy "copy" }}
-            - name: {{ .Values.config.name }}
-              mountPath: /tmp/youtrack-config
-            {{- end }}
-            {{- if .Values.metrics.enabled }}
             - name: metrics-config
               mountPath: /jmx-exporter-config
             - name: jmx-exporter-agent
               mountPath: /jmx-exporter
-            {{- end }}
           resources:
             {{- toYaml .Values.initContainerResources | nindent 12 }}
           command: ["/bin/sh", "-ec"]
           args:
             - |
-{{ include "youtrack.initContainerScript" . | trim | indent 14 }}
+{{ include "youtrack.initContainerMetricsScript" . | trim | indent 14 }}
+        {{- end }}
+      {{- end }}
       containers:
         - name: {{ if .Values.fullnameOverride }}{{ .Values.fullnameOverride }}{{ else }}{{ .Values.nameOverride | default .Release.Name }}{{ end }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            # Applied after conf/youtrack.jvmoptions (owned by YouTrack); later options win.
+            - name: JETBRAINS_YOUTRACK_OPTS
+              value: {{ include "youtrack.jvmOptions" . | quote }}
+            {{- range .Values.env }}
+            {{- if eq .name "JETBRAINS_YOUTRACK_OPTS" }}
+            {{- fail "Do not set JETBRAINS_YOUTRACK_OPTS in env; the chart sets it. Use config.options for JVM options." }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- if or .Values.service.enabled .Values.metrics.enabled }}
           ports:
             {{- if .Values.service.enabled }}
@@ -153,6 +135,17 @@ spec:
               name: metrics
               protocol: TCP
             {{- end }}
+          {{- end }}
+          {{- if .Values.readinessProbe.enabled }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.readinessProbe.path | quote }}
+              port: {{ .Values.service.port }}
+            initialDelaySeconds: {{ .Values.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.readinessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.readinessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.readinessProbe.failureThreshold }}
+            successThreshold: {{ .Values.readinessProbe.successThreshold }}
           {{- end }}
           volumeMounts:
             {{- if .Values.persistence.sharedVolume.enabled }}
@@ -178,11 +171,6 @@ spec:
             {{- if .Values.persistence.temp.enabled }}
             - name: {{ .Values.persistence.temp.name }}
               mountPath: /opt/youtrack/temp
-            {{- end }}
-            {{- if eq .Values.config.mountStrategy "subPath" }}
-            - name: {{ .Values.config.name }}
-              mountPath: /opt/youtrack/conf/youtrack.jvmoptions
-              subPath: youtrack.jvmoptions
             {{- end }}
             {{- if .Values.metrics.enabled }}
             - name: jmx-exporter-agent

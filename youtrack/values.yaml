@@ -26,7 +26,7 @@ securityContext:
 
 # Official requirements for YouTrack https://www.jetbrains.com/help/youtrack/server/youtrack-supported-environments.html#hardware-requirements
 
-# Define resource requests and limits for the init container
+# Define resource requests and limits for the chart-managed init containers (JMX exporter, shared volume)
 initContainerResources:
   requests:
     cpu: 300m
@@ -133,23 +133,21 @@ persistence:
 
 # Configure your YouTrack
 config:
-  name: configmap
+  name: configmap # base name; used for the metrics ConfigMap (<name>-metrics)
   baseUrl: "http://127.0.0.1:8080" # local/port-forward default (set ingress.enabled=false); for ingress/production use a public URL without port, e.g. https://youtrack.example.com
 
-  # Entries are written 1:1 into /opt/youtrack/conf/youtrack.jvmoptions
+  # JVM options passed to YouTrack via the env variable JETBRAINS_YOUTRACK_OPTS
+  # (one entry per option, each single-quoted by the chart; single quotes inside are rejected).
+  # They are applied after YouTrack's own /opt/youtrack/conf/youtrack.jvmoptions, so they take precedence.
+  # Changing them triggers a rolling restart.
   # Docs:
   # - Configure JVM options: https://www.jetbrains.com/help/youtrack/server/configure-jvm-options.html
   # - Configuration parameters: https://www.jetbrains.com/help/youtrack/server/youtrack-java-start-parameters.html
-  # -Dbase-url and -Dlisten-port are reserved:
-  # - the chart writes -Dbase-url from config.baseUrl into ConfigMap
-  # - the chart configures base-url via init container: configure --base-url=<config.baseUrl>
-  # - the chart configures listen-port via init container: configure --listen-port=<service.port>
-  # - do not set -Dbase-url or -Dlisten-port in config.options (rendering fails)
-  # Mount strategy for youtrack.jvmoptions from ConfigMap:
-  # - "subPath": mount file directly in app container (default)
-  # - "copy": mount ConfigMap in init container and copy file into /opt/youtrack/conf
-  #   useful when your CSI driver has issues with subPath file mounts
-  mountStrategy: subPath
+  # -Djetbrains.youtrack.baseUrl and -Djetbrains.youtrack.port are reserved:
+  # - the chart sets -Djetbrains.youtrack.baseUrl from config.baseUrl
+  # - the chart sets -Djetbrains.youtrack.port from service.port
+  # - do not set them in config.options (rendering fails)
+  # - the legacy -Dbase-url / -Dlisten-port (YouTrack < 2026.3) are rejected as well
   options:
 # Examples:
 #    - -Ddisable.configuration.wizard.on.upgrade=true
@@ -200,6 +198,21 @@ service:
   port: 8080
   protocol: TCP
 
+# Readiness probe for the YouTrack container (since 5.0.0).
+# The pod only counts as ready (Service endpoint, `helm --wait`, Flux "Ready") once YouTrack's web
+# server answers – not already when the container starts.
+# "/" answers in normal operation and in the configuration wizard of a fresh installation.
+# Do not use API paths such as /api/config here: they return 503 until the wizard is completed,
+# so a fresh installation would never become ready.
+readinessProbe:
+  enabled: true
+  path: /
+  initialDelaySeconds: 5
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3
+  successThreshold: 1
+
 # Ingress definition
 ingress:
   # Replace the example host before setting enabled=true.
@@ -241,6 +254,14 @@ networkPolicyWhitelist:
     enabled: false
     port: 8089
 
+# Extra environment variables for the YouTrack container (like `docker run -e`).
+# Upgrade from YouTrack < 2026.3: set JETBRAINS_YOUTRACK_UPGRADE_BACKUP_CONFIRMED to "true" only AFTER
+# you have created a matched backup of YouTrack. Set it back to "false" once the upgrade succeeded.
+# See MIGRATION-4.x-to-5.0.0.md.
+env:
+  - name: JETBRAINS_YOUTRACK_UPGRADE_BACKUP_CONFIRMED
+    value: "false"
+
 # Optional static hostname entries added to the pod's /etc/hosts.
 # Keep array empty to disable.
 hostAliases: []
@@ -248,7 +269,7 @@ hostAliases: []
 #   hostnames:
 #     - "jira.avat.local"
 
-# Optional init containers prepended before the chart-managed YouTrack init container.
+# Optional init containers, rendered before the chart-managed JMX exporter init container (metrics.enabled).
 # Keep array empty to disable.
 extraInitContainers: []
 
