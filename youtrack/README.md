@@ -370,9 +370,12 @@ ipWhitelist:
   sourceRange:
     - XXX.XXX.XXX.XXX/XX
 ```
-**Important:**
-If ipWhitelist.enabled is true, update your ingress annotations to include the whitelist middleware:
-```traefik.ingress.kubernetes.io/router.middlewares: ip-whitelist@kubernetescrd```
+> ⚠️ **Important:**
+> If `ipWhitelist.enabled` is `true`, add the whitelist middleware to your ingress annotations:
+
+```yaml
+traefik.ingress.kubernetes.io/router.middlewares: ip-whitelist@kubernetescrd
+```
 ---
 #### <span style="color:yellow;">Ingress Configuration</span>
 Ingress uses explicit `ingress.hosts` and optional `ingress.tls` values.
