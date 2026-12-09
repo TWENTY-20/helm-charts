@@ -289,6 +289,30 @@ entries:
     version: 1.0.1
   espocrm:
   - apiVersion: v2
+    appVersion: 10.1.5
+    created: "2026-12-09T16:02:27.582049986Z"
+    description: A Helm chart for deploying EspoCRM on Kubernetes
+    digest: 35f798a79b2153b3a2d391778b8fcf1f9e6179664103293a73f05bac729eac27
+    home: https://www.espocrm.com
+    icon: https://raw.githubusercontent.com/TWENTY-20/helm-charts/main/espocrm/icon.png
+    keywords:
+    - espocrm
+    - espo
+    - crm
+    - helm
+    - kubernetes
+    maintainers:
+    - email: it-factory@twenty20.de
+      name: twenty20
+      url: https://twenty20.de
+    name: espocrm
+    sources:
+    - https://github.com/TWENTY-20/helm-charts/tree/main/espocrm
+    type: application
+    urls:
+    - https://github.com/TWENTY-20/helm-charts/releases/download/espocrm-2.0.13/espocrm-2.0.13.tgz
+    version: 2.0.13
+  - apiVersion: v2
     appVersion: 10.1.4
     created: "2026-11-25T15:26:01.270353414Z"
     description: A Helm chart for deploying EspoCRM on Kubernetes
@@ -3172,4 +3196,4 @@ entries:
     urls:
     - https://twenty-20.github.io/helm-charts/youtrack-1.0.0.tgz
     version: 1.0.0
-generated: "2026-12-01T21:25:33.107923473Z"
+generated: "2026-12-09T16:02:27.844921329Z"
