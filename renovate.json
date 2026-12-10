@@ -1,0 +1,18 @@
+{
+  "baseBranchPatterns": [
+    "main",
+    "release/youtrack-4.4"
+  ],
+  "packageRules": [
+    {
+      "matchBaseBranches": ["release/youtrack-4.4"],
+      "matchPackageNames": ["jetbrains/youtrack"],
+      "allowedVersions": "/^2026\\.2\\./"
+    },
+    {
+      "matchBaseBranches": ["release/youtrack-4.4"],
+      "matchPackageNames": ["!/^(jetbrains\\/youtrack)$/"],
+      "enabled": false
+    }
+  ]
+}
