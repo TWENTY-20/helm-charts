@@ -2,8 +2,13 @@ name: Release Charts
 on:
   push:
     branches:
-    - main
+      - main
+      - release/youtrack-4.4
   workflow_dispatch:
+
+concurrency:
+  group: helm-chart-release
+  cancel-in-progress: false
 
 jobs:
   pipeline:
