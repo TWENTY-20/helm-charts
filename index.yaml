@@ -1287,6 +1287,31 @@ entries:
     version: 0.1.0
   youtrack:
   - apiVersion: v2
+    appVersion: 2026.3.22141
+    created: "2026-12-16T12:00:08.660044161Z"
+    description: A Helm chart for deploying Youtrack on Kubernetes
+    digest: ae4519a139aefd29bbef67372fb44d958f7ec0feabd3b9498e93aa65940baca9
+    home: https://twenty20.de
+    icon: https://raw.githubusercontent.com/TWENTY-20/helm-charts/main/youtrack/icon.png
+    keywords:
+    - youtrack
+    - yt
+    - jetbrains
+    - twenty20
+    - k8s
+    - kubernetes
+    maintainers:
+    - email: it-factory@twenty20.de
+      name: twenty20
+      url: https://twenty20.de
+    name: youtrack
+    sources:
+    - https://github.com/TWENTY-20/helm-charts/tree/main/youtrack
+    type: application
+    urls:
+    - https://github.com/TWENTY-20/helm-charts/releases/download/youtrack-5.0.3/youtrack-5.0.3.tgz
+    version: 5.0.3
+  - apiVersion: v2
     appVersion: 2026.3.21549
     created: "2026-12-09T16:12:03.858476816Z"
     description: A Helm chart for deploying Youtrack on Kubernetes
@@ -3246,4 +3271,4 @@ entries:
     urls:
     - https://twenty-20.github.io/helm-charts/youtrack-1.0.0.tgz
     version: 1.0.0
-generated: "2026-12-10T12:36:52.253429663Z"
+generated: "2026-12-16T12:00:08.660303712Z"
