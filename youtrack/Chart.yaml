@@ -3,8 +3,8 @@ name: youtrack
 description: A Helm chart for deploying Youtrack on Kubernetes
 type: application
 icon: https://raw.githubusercontent.com/TWENTY-20/helm-charts/main/youtrack/icon.png
-version: 5.0.2
-appVersion: "2026.3.21549"
+version: 5.0.3
+appVersion: "2026.3.22141"
 
 keywords:
   - youtrack
